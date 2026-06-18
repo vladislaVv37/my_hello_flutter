@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/task.dart';
+import 'add_task_screen.dart';
 
 class TaskDetailScreen extends StatefulWidget {
   final Task task;
@@ -11,12 +12,12 @@ class TaskDetailScreen extends StatefulWidget {
 }
 
 class _TaskDetailScreenState extends State<TaskDetailScreen> {
-  late bool _isCompleted;
+  late Task _task;
 
   @override
   void initState() {
     super.initState();
-    _isCompleted = widget.task.isCompleted;
+    _task = widget.task;
   }
 
   IconData _getCategoryIcon(String category) {
@@ -41,6 +42,75 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  String _getPriorityName(String priority) {
+    switch (priority) {
+      case 'high':
+        return 'Високий';
+      case 'medium':
+        return 'Середній';
+      default:
+        return 'Низький';
+    }
+  }
+
+  Color _getPriorityColor(String priority) {
+    switch (priority) {
+      case 'high':
+        return Colors.red;
+      case 'medium':
+        return Colors.orange;
+      default:
+        return Colors.green;
+    }
+  }
+
+  Future<void> _editTask() async {
+    final updatedTask = await Navigator.push<Task>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddTaskScreen(existingTask: _task),
+      ),
+    );
+
+    if (updatedTask != null) {
+      setState(() {
+        _task = updatedTask;
+      });
+      debugPrint('Task edited: "${_task.title}"');
+      if (mounted) {
+        Navigator.pop(context, _task);
+      }
+    }
+  }
+
+  Future<void> _deleteTask() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Видалити завдання?'),
+        content: Text('Ви дійсно хочете видалити "${_task.title}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Скасувати'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Видалити'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      debugPrint('Task deleted: "${_task.title}"');
+      if (mounted) {
+        Navigator.pop(context, null);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,7 +119,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, _task),
         ),
       ),
       body: SingleChildScrollView(
@@ -59,14 +129,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           children: [
             Center(
               child: Icon(
-                _getCategoryIcon(widget.task.category),
+                _getCategoryIcon(_task.category),
                 size: 64,
                 color: Colors.blue,
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              widget.task.title,
+              _task.title,
               style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -74,9 +144,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              widget.task.description.isNotEmpty
-                  ? widget.task.description
-                  : 'Без опису',
+              _task.description.isNotEmpty ? _task.description : 'Без опису',
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey[700],
@@ -95,7 +163,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         const Text('Дата створення:', style: TextStyle(fontWeight: FontWeight.bold)),
                         const Spacer(),
                         Text(
-                          '${widget.task.date.day.toString().padLeft(2, '0')}.${widget.task.date.month.toString().padLeft(2, '0')}.${widget.task.date.year}',
+                          '${_task.createdAt.day.toString().padLeft(2, '0')}.${_task.createdAt.month.toString().padLeft(2, '0')}.${_task.createdAt.year}',
                         ),
                       ],
                     ),
@@ -106,7 +174,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         const SizedBox(width: 12),
                         const Text('Категорія:', style: TextStyle(fontWeight: FontWeight.bold)),
                         const Spacer(),
-                        Text(_getCategoryName(widget.task.category)),
+                        Text(_getCategoryName(_task.category)),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Icon(Icons.flag, color: _getPriorityColor(_task.priority)),
+                        const SizedBox(width: 12),
+                        const Text('Пріоритет:', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Spacer(),
+                        Text(
+                          _getPriorityName(_task.priority),
+                          style: TextStyle(color: _getPriorityColor(_task.priority)),
+                        ),
                       ],
                     ),
                     const Divider(height: 24),
@@ -117,11 +198,10 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                         const Text('Статус:', style: TextStyle(fontWeight: FontWeight.bold)),
                         const Spacer(),
                         Switch(
-                          value: _isCompleted,
+                          value: _task.isCompleted,
                           onChanged: (value) {
                             setState(() {
-                              _isCompleted = value;
-                              widget.task.isCompleted = value;
+                              _task.isCompleted = value;
                               debugPrint('Task status changed to: $value');
                             });
                           },
@@ -137,12 +217,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      debugPrint('Edit task: "${widget.task.title}"');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Редагування буде додано пізніше')),
-                      );
-                    },
+                    onPressed: _editTask,
                     icon: const Icon(Icons.edit),
                     label: const Text('Редагувати'),
                     style: ElevatedButton.styleFrom(
@@ -153,10 +228,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      debugPrint('Delete task: "${widget.task.title}"');
-                      Navigator.pop(context);
-                    },
+                    onPressed: _deleteTask,
                     icon: const Icon(Icons.delete),
                     label: const Text('Видалити'),
                     style: ElevatedButton.styleFrom(

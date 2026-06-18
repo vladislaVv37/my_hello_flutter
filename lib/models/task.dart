@@ -1,10 +1,11 @@
 class Task {
   final String id;
-  final String title;
-  final String description;
+  String title;
+  String description;
   bool isCompleted;
-  final String category;
-  final DateTime date;
+  final DateTime createdAt;
+  String category;
+  String priority;
 
   Task({
     required this.id,
@@ -12,6 +13,25 @@ class Task {
     this.description = '',
     this.isCompleted = false,
     this.category = 'personal',
-    DateTime? date,
-  }) : date = date ?? DateTime.now();
+    this.priority = 'medium',
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  Task copyWith({
+    String? title,
+    String? description,
+    bool? isCompleted,
+    String? category,
+    String? priority,
+  }) {
+    return Task(
+      id: id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      isCompleted: isCompleted ?? this.isCompleted,
+      category: category ?? this.category,
+      priority: priority ?? this.priority,
+      createdAt: createdAt,
+    );
+  }
 }

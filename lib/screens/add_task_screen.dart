@@ -2,17 +2,32 @@ import 'package:flutter/material.dart';
 import '../models/task.dart';
 
 class AddTaskScreen extends StatefulWidget {
-  const AddTaskScreen({super.key});
+  final Task? existingTask;
+
+  const AddTaskScreen({super.key, this.existingTask});
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
 }
 
 class _AddTaskScreenState extends State<AddTaskScreen> {
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _descriptionController = TextEditingController();
-  String _selectedCategory = 'personal';
-  DateTime _selectedDate = DateTime.now();
+  late TextEditingController _titleController;
+  late TextEditingController _descriptionController;
+  late String _selectedCategory;
+  late String _selectedPriority;
+  late DateTime _selectedDate;
+
+  bool get _isEditing => widget.existingTask != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.existingTask?.title ?? '');
+    _descriptionController = TextEditingController(text: widget.existingTask?.description ?? '');
+    _selectedCategory = widget.existingTask?.category ?? 'personal';
+    _selectedPriority = widget.existingTask?.priority ?? 'medium';
+    _selectedDate = widget.existingTask?.createdAt ?? DateTime.now();
+  }
 
   @override
   void dispose() {
@@ -36,7 +51,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
   }
 
-  void _createTask() {
+  void _saveTask() {
     if (_titleController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Введіть назву завдання')),
@@ -45,14 +60,16 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
 
     final task = Task(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: widget.existingTask?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       title: _titleController.text,
       description: _descriptionController.text,
       category: _selectedCategory,
-      date: _selectedDate,
+      priority: _selectedPriority,
+      isCompleted: widget.existingTask?.isCompleted ?? false,
+      createdAt: _selectedDate,
     );
 
-    debugPrint('Created task: "${task.title}", category: ${task.category}, date: ${task.date}');
+    debugPrint('${_isEditing ? "Updated" : "Created"} task: "${task.title}"');
     Navigator.pop(context, task);
   }
 
@@ -60,7 +77,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Нове завдання'),
+        title: Text(_isEditing ? 'Редагувати завдання' : 'Нове завдання'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -107,6 +124,20 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             ),
             const SizedBox(height: 24),
             const Text(
+              'Пріоритет:',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildPriorityChip('high', 'Високий', Colors.red),
+                _buildPriorityChip('medium', 'Середній', Colors.orange),
+                _buildPriorityChip('low', 'Низький', Colors.green),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const Text(
               'Дата:',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
@@ -136,14 +167,26 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _createTask,
+                onPressed: _saveTask,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                 ),
+                child: Text(
+                  _isEditing ? 'Зберегти' : 'Створити',
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
                 child: const Text(
-                  'Створити',
-                  style: TextStyle(fontSize: 18),
+                  'Скасувати',
+                  style: TextStyle(fontSize: 16),
                 ),
               ),
             ),
@@ -159,7 +202,6 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       onTap: () {
         setState(() {
           _selectedCategory = category;
-          debugPrint('Selected category: $category');
         });
       },
       child: Container(
@@ -171,7 +213,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         ),
         child: Row(
           children: [
-            Icon(icon, color: isSelected ? Colors.blue : Colors.grey),
+            Icon(icon, color: isSelected ? Colors.blue : Colors.grey, size: 20),
             const SizedBox(width: 6),
             Text(
               label,
@@ -181,6 +223,32 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPriorityChip(String priority, String label, Color color) {
+    final isSelected = _selectedPriority == priority;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedPriority = priority;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? color.withOpacity(0.2) : Colors.grey[200],
+          borderRadius: BorderRadius.circular(20),
+          border: isSelected ? Border.all(color: color, width: 2) : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? color : Colors.grey[700],
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
         ),
       ),
     );

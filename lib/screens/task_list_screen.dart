@@ -22,22 +22,25 @@ class _TaskListScreenState extends State<TaskListScreen> {
         title: 'Зробити домашнє завдання',
         description: 'Виконати практичну роботу з Flutter',
         category: 'school',
-        date: DateTime(2026, 6, 15),
+        priority: 'high',
+        createdAt: DateTime(2026, 6, 15),
       ),
       Task(
         id: '2',
         title: 'Купити продукти',
         description: 'Молоко, хліб, яйця',
         category: 'personal',
+        priority: 'low',
         isCompleted: true,
-        date: DateTime(2026, 6, 14),
+        createdAt: DateTime(2026, 6, 14),
       ),
       Task(
         id: '3',
         title: 'Зустріч з командою',
         description: 'Обговорити план проєкту',
         category: 'work',
-        date: DateTime(2026, 6, 16),
+        priority: 'medium',
+        createdAt: DateTime(2026, 6, 16),
       ),
     ];
   }
@@ -52,9 +55,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _deleteTask(String id) {
     setState(() {
-      final task = _tasks.firstWhere((t) => t.id == id);
-      debugPrint('Deleted task: "${task.title}"');
       _tasks.removeWhere((t) => t.id == id);
+      debugPrint('Deleted task with id: $id');
     });
   }
 
@@ -62,6 +64,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
     setState(() {
       _tasks.add(task);
       debugPrint('Added task: "${task.title}"');
+    });
+  }
+
+  void _updateTask(Task updatedTask) {
+    setState(() {
+      final index = _tasks.indexWhere((t) => t.id == updatedTask.id);
+      if (index != -1) {
+        _tasks[index] = updatedTask;
+        debugPrint('Updated task: "${updatedTask.title}"');
+      }
     });
   }
 
@@ -73,6 +85,44 @@ class _TaskListScreenState extends State<TaskListScreen> {
         return Icons.school;
       default:
         return Icons.person;
+    }
+  }
+
+  Color _getPriorityColor(String priority) {
+    switch (priority) {
+      case 'high':
+        return Colors.red;
+      case 'medium':
+        return Colors.orange;
+      default:
+        return Colors.green;
+    }
+  }
+
+  Future<void> _navigateToAddTask() async {
+    final newTask = await Navigator.push<Task>(
+      context,
+      MaterialPageRoute(builder: (context) => const AddTaskScreen()),
+    );
+    if (newTask != null) {
+      _addTask(newTask);
+    }
+  }
+
+  Future<void> _navigateToDetail(Task task) async {
+    final result = await Navigator.push<dynamic>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TaskDetailScreen(task: task),
+      ),
+    );
+
+    if (result == null) {
+      // null означає видалення
+      _deleteTask(task.id);
+    } else if (result is Task) {
+      // Повернуто оновлене завдання
+      _updateTask(result);
     }
   }
 
@@ -90,70 +140,94 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(8.0),
-        itemCount: _tasks.length,
-        itemBuilder: (context, index) {
-          final task = _tasks[index];
-          return Card(
-            margin: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 8.0),
-            child: ListTile(
-              leading: Checkbox(
-                value: task.isCompleted,
-                onChanged: (value) {
-                  _toggleTaskStatus(task.id);
-                },
+      body: _tasks.isEmpty
+          ? const Center(
+              child: Text(
+                'Немає завдань. Натисніть + щоб додати.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
               ),
-              title: Text(
-                task.title,
-                style: TextStyle(
-                  decoration: task.isCompleted
-                      ? TextDecoration.lineThrough
-                      : TextDecoration.none,
-                ),
-              ),
-              subtitle: Text(
-                'Створено: ${task.date.day.toString().padLeft(2, '0')}.${task.date.month.toString().padLeft(2, '0')}.${task.date.year}',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _getCategoryIcon(task.category),
-                    color: Colors.blue,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () {
-                      _deleteTask(task.id);
-                    },
-                  ),
-                ],
-              ),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => TaskDetailScreen(task: task),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(8.0),
+              itemCount: _tasks.length,
+              itemBuilder: (context, index) {
+                final task = _tasks[index];
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 8.0),
+                  child: ListTile(
+                    leading: Checkbox(
+                      value: task.isCompleted,
+                      onChanged: (value) {
+                        _toggleTaskStatus(task.id);
+                      },
+                    ),
+                    title: Text(
+                      task.title,
+                      style: TextStyle(
+                        decoration: task.isCompleted
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Створено: ${task.createdAt.day.toString().padLeft(2, '0')}.${task.createdAt.month.toString().padLeft(2, '0')}.${task.createdAt.year}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: _getPriorityColor(task.priority),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          _getCategoryIcon(task.category),
+                          color: Colors.blue,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _showDeleteDialog(task),
+                        ),
+                      ],
+                    ),
+                    onTap: () => _navigateToDetail(task),
                   ),
                 );
               },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final newTask = await Navigator.push<Task>(
-            context,
-            MaterialPageRoute(builder: (context) => const AddTaskScreen()),
-          );
-          if (newTask != null) {
-            _addTask(newTask);
-          }
-        },
+        onPressed: _navigateToAddTask,
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  Future<void> _showDeleteDialog(Task task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Видалити завдання?'),
+        content: Text('Ви дійсно хочете видалити "${task.title}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Скасувати'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Видалити'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      _deleteTask(task.id);
+    }
   }
 }
